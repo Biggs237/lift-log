@@ -18,3 +18,5 @@ Exercise keys are in program.js. Weights in lb, capped at 52.
 
 ## Deploy
 Deployed via the Vercel MCP `create_deployment` (inline files / sha refs); no CLI auth on the box.
+
+Auto-deploys from main via Vercel
