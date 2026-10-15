@@ -1,6 +1,6 @@
 import { get, head, put, BlobNotFoundError } from '@vercel/blob';
 import { timingSafeEqual, randomUUID } from 'node:crypto';
-import { EXERCISES, MAX_DB_LB } from '../program.js';
+import { EXERCISES, MAX_DB_LB, PROGRAM, dayNameFor } from '../program.js';
 
 const DATA_PATH = 'lift-log/data.json';
 
@@ -84,7 +84,7 @@ export function normalizeSession(body) {
   const date = String(body.date || '').slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('date must be YYYY-MM-DD');
   const day = Number(body.day);
-  if (![1, 2, 3, 4].includes(day)) throw new Error('day must be 1-4');
+  if (!PROGRAM.some(d => d.day === day)) throw new Error(`day must be 1-${PROGRAM.length}`);
   if (!Array.isArray(body.exercises)) throw new Error('exercises must be an array');
   const exercises = [];
   for (const e of body.exercises) {
@@ -108,7 +108,7 @@ export function normalizeSession(body) {
     id: typeof body.id === 'string' && /^[\w-]{6,64}$/.test(body.id) ? body.id : randomUUID(),
     date,
     day,
-    dayName: { 1: 'Upper (strength)', 2: 'Lower (strength)', 3: 'Upper (volume)', 4: 'Lower (volume)' }[day],
+    dayName: dayNameFor(day),
     exercises,
     rpe,
     note: String(body.note || '').slice(0, 2000),

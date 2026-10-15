@@ -5,43 +5,37 @@ const ex = (key, name, sets, repMin, repMax, opts = {}) => ({ key, name, sets, r
 
 export const PROGRAM = [
   {
-    day: 1, name: 'Upper (strength)', exercises: [
-      ex('incline_db_press', 'Incline dumbbell press', 4, 6, 8),
-      ex('one_arm_db_row', 'One-arm dumbbell row', 4, 6, 8, { per: 'side' }),
-      ex('seated_db_shoulder_press', 'Seated dumbbell shoulder press', 3, 8, 10),
-      ex('chest_supported_incline_row', 'Chest-supported incline row', 3, 10, 12),
-      ex('db_curl', 'Dumbbell curl', 3, 10, 12),
-      ex('overhead_triceps_ext', 'Overhead triceps extension', 3, 10, 12),
+    day: 1, name: 'Full Body A', exercises: [
+      ex('goblet_squat', 'Goblet squat', 3, 8, 12),
+      ex('flat_db_press', 'Dumbbell bench press (flat)', 3, 8, 12),
+      ex('one_arm_db_row', 'One-arm dumbbell row', 3, 8, 12, { per: 'side' }),
+      ex('db_rdl', 'Dumbbell Romanian deadlift', 3, 8, 12),
+      ex('plank_or_dead_bug', 'Plank', 3, null, null, { repsLabel: 'sec/reps', noProgression: true }),
     ],
   },
   {
-    day: 2, name: 'Lower (strength)', exercises: [
-      ex('goblet_squat', 'Goblet squat', 4, 8, 10),
-      ex('db_rdl', 'Dumbbell Romanian deadlift', 4, 8, 10),
-      ex('bulgarian_split_squat', 'Bulgarian split squat', 3, 8, 10, { per: 'leg' }),
-      ex('single_leg_calf_raise', 'Single-leg calf raise', 3, 12, 15),
+    day: 2, name: 'Full Body B', exercises: [
+      ex('bulgarian_split_squat', 'Bulgarian split squat', 3, 8, 12, { per: 'leg' }),
+      ex('seated_db_shoulder_press', 'Seated dumbbell shoulder press', 3, 8, 12),
+      ex('chest_supported_incline_row', 'Chest-supported incline row', 3, 8, 12),
+      ex('db_hip_thrust', 'Dumbbell hip thrust', 3, 8, 12),
+      ex('db_curl', 'Dumbbell curl', 3, 8, 12),
     ],
   },
   {
-    day: 3, name: 'Upper (volume)', exercises: [
-      ex('flat_db_press', 'Flat dumbbell press', 3, 10, 12),
-      ex('db_pullover', 'Dumbbell pullover', 3, 10, 12),
-      ex('lateral_raise', 'Lateral raise', 3, 12, 15),
-      ex('incline_y_raise_rear_delt', 'Incline Y-raise / rear delt fly', 3, 12, 15),
-      ex('incline_curl', 'Incline curl', 3, 12, 12),
-      ex('skull_crusher', 'Skull crusher', 3, 12, 12),
-    ],
-  },
-  {
-    day: 4, name: 'Lower (volume)', exercises: [
-      ex('db_step_up', 'Dumbbell step-up', 3, 10, 10, { per: 'leg' }),
-      ex('single_leg_rdl', 'Single-leg Romanian deadlift', 3, 10, 10, { per: 'leg' }),
-      ex('db_hip_thrust', 'Dumbbell hip thrust', 3, 12, 12),
-      ex('reverse_lunge', 'Reverse lunge', 3, 10, 10, { per: 'leg' }),
-      ex('plank_or_dead_bug', 'Plank or dead bug', 3, null, null, { repsLabel: 'sec/reps', noProgression: true }),
+    day: 3, name: 'Full Body C', exercises: [
+      ex('reverse_lunge', 'Reverse lunge', 3, 8, 12, { per: 'leg' }),
+      ex('incline_db_press', 'Incline dumbbell press', 3, 8, 12),
+      ex('db_pullover', 'Dumbbell pullover', 3, 8, 12),
+      ex('single_leg_rdl', 'Single-leg Romanian deadlift', 3, 8, 12, { per: 'leg' }),
+      ex('overhead_triceps_ext', 'Overhead triceps extension', 3, 8, 12),
     ],
   },
 ];
+
+// Day names from the previous 4-day program, for displaying old sessions.
+export const LEGACY_DAY_NAMES = { 4: 'Lower (volume)' };
+export const dayNameFor = day => (PROGRAM.find(d => d.day === day) || {}).name || LEGACY_DAY_NAMES[day] || `Day ${day}`;
 
 export const RIR_NOTE = 'Take every set to 1-2 reps short of failure (RIR 1-2).';
 

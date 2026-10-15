@@ -9,12 +9,12 @@ Mobile-first dumbbell workout logger. Static frontend (index.html, app.js, style
 - Token stored on the box at /workspace/.secrets/lift-log-token
 
 ## API (auth: `Authorization: Bearer <token>`, `x-lift-token: <token>`, or `?token=<token>`)
-- GET    /api/sessions[?since=YYYY-MM-DD&day=1-4&limit=N]  all sessions, newest first
+- GET    /api/sessions[?since=YYYY-MM-DD&day=1-3&limit=N]  all sessions, newest first
 - GET    /api/summary   totals, per-exercise bests (max weight, best set, est. 1RM), last sets, progression hints, top-set history
 - POST   /api/sessions  {date, day, rpe?, note?, exercises:[{key, sets:[{weight, reps}]}], id?}  (same id = replace)
 - DELETE /api/sessions?id=<id>
 
-Exercise keys are in program.js. Weights in lb, capped at 52.
+Program: 3-day full-body (Full Body A/B/C, 3x8-12). Exercise keys are in program.js; old sessions (incl. day 4 and retired exercise keys from the earlier 4-day upper/lower plan) stay in storage and still list in history. Weights in lb, capped at 52.
 
 ## Deploy
 Deployed via the Vercel MCP `create_deployment` (inline files / sha refs); no CLI auth on the box.

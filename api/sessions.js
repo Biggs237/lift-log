@@ -1,7 +1,7 @@
 import { json, authorized, unauthorized, readData, updateData, normalizeSession, handle } from './_lib.js';
 import { sortSessions } from '../program.js';
 
-// GET /api/sessions[?since=YYYY-MM-DD&limit=N&day=1-4]
+// GET /api/sessions[?since=YYYY-MM-DD&limit=N&day=N]
 export const GET = handle(async request => {
   if (!authorized(request)) return unauthorized();
   const url = new URL(request.url);

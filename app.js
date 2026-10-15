@@ -76,7 +76,7 @@ function render() {
 function renderDayPicker() {
   $('#title').textContent = 'Lift Log';
   const last = sortSessions(sessions)[0];
-  const next = last ? (last.day % 4) + 1 : 1;
+  const next = last ? (last.day % PROGRAM.length) + 1 : 1;
   $('#view').innerHTML = `
     <div class="rir">🎯 ${esc(RIR_NOTE)}</div>
     <h2>Start a workout</h2>
