@@ -1,8 +1,9 @@
 import { PROGRAM, EXERCISES, RIR_NOTE, MAX_DB_LB, repRangeLabel, sortSessions, lastPerformance, progressionHint, topSet, epley } from '/program.js';
+import { DAILY_ITEMS, LIFTING_ITEMS, WORKDAY_HABITS, OUTLOOK, CAUTION, DAILY_MINUTES, currentStreak, completedCount, dayStatus, recentDates } from '/posture.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const LS = { token: 'liftlog.token', draft: 'liftlog.draft', cache: 'liftlog.sessions' };
+const LS = { token: 'liftlog.token', draft: 'liftlog.draft', cache: 'liftlog.sessions', posture: 'liftlog.posture' };
 const todayStr = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 const fmtDate = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -13,6 +14,10 @@ let draft = JSON.parse(localStorage.getItem(LS.draft) || 'null');
 let tab = 'log';
 let progressKey = null;
 let openHist = null;
+let postureDays = readPostureCache();
+let postureDate = null;
+let postureSave = Promise.resolve();
+const postureLatest = new Map();
 
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200); }
 const saveDraft = () => draft ? localStorage.setItem(LS.draft, JSON.stringify(draft)) : localStorage.removeItem(LS.draft);
@@ -23,6 +28,24 @@ async function api(path, opts = {}) {
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error || 'HTTP ' + res.status);
   return body;
+}
+
+function readPostureCache() {
+  try {
+    const v = JSON.parse(localStorage.getItem(LS.posture) || '{}');
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  } catch { return {}; }
+}
+
+async function loadPosture() {
+  try {
+    const r = await api('/api/posture');
+    postureDays = r.days && typeof r.days === 'object' && !Array.isArray(r.days) ? r.days : {};
+    localStorage.setItem(LS.posture, JSON.stringify(postureDays));
+  } catch (e) {
+    if (e.status === 401) throw e;
+    postureDays = readPostureCache();
+  }
 }
 
 async function loadSessions() {
@@ -51,6 +74,7 @@ $('#gate-form').addEventListener('submit', async e => {
 async function boot() {
   try {
     await loadSessions();
+    await loadPosture();
   } catch (e) {
     if (e.status === 401) { localStorage.removeItem(LS.token); return showGate(token ? 'Wrong token.' : ''); }
   }
@@ -62,13 +86,17 @@ async function boot() {
 // ---------- tabs ----------
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
   tab = b.dataset.tab;
+  if (tab === 'posture') postureDate = todayStr();
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === b));
-  render(); window.scrollTo(0, 0);
+  render();
+  if (tab === 'posture') requestAnimationFrame(centerSelectedDay);
+  window.scrollTo(0, 0);
 }));
 
 function render() {
   if (tab === 'log') return draft ? renderWorkout() : renderDayPicker();
   if (tab === 'history') return renderHistory();
+  if (tab === 'posture') return renderPosture();
   return renderProgress();
 }
 
@@ -174,7 +202,22 @@ function renderWorkout() {
   $('#w-save').addEventListener('click', saveWorkout);
   $('#w-discard').addEventListener('click', () => { if (confirm('Discard this workout? Nothing will be saved.')) { draft = null; saveDraft(); render(); } });
 }
-function renderKeepScroll() { const y = window.scrollY; render(); window.scrollTo(0, y); }
+function renderKeepScroll() {
+  const y = window.scrollY;
+  const strip = document.querySelector('#view .daystrip');
+  const sx = strip ? strip.scrollLeft : 0;
+  const active = document.activeElement;
+  const focusKey = active && active.dataset ? active.dataset.key : '';
+  const focusGroup = active && active.dataset ? active.dataset.group : '';
+  render();
+  window.scrollTo(0, y);
+  const next = document.querySelector('#view .daystrip');
+  if (next) next.scrollLeft = sx;
+  if (focusKey) {
+    const again = document.querySelector('#view .check[data-group="' + CSS.escape(focusGroup) + '"][data-key="' + CSS.escape(focusKey) + '"]');
+    if (again) again.focus({ preventScroll: true });
+  }
+}
 
 async function saveWorkout() {
   const all = draft.exercises.flatMap(e => e.sets);
@@ -293,6 +336,161 @@ function chart(points, bw) {
     <text x="${W - pr}" y="${H - 8}" fill="#8b93a7" font-size="10" text-anchor="end">${short(last.date)}</text>
     <text x="${Math.min(x(points.length - 1), W - pr - 4)}" y="${Math.max(y(last.y) - 9, 10)}" fill="#e8eaf0" font-size="11" font-weight="700" text-anchor="end">${last.w ? `${last.w}×${last.r}` : `${last.r}`}</text>
   </svg>`;
+}
+
+// ---------- posture ----------
+function entryFor(date) {
+  const e = postureDays[date];
+  if (!e || typeof e !== 'object') return { daily: [], lifting: [] };
+  return {
+    daily: Array.isArray(e.daily) ? e.daily : [],
+    lifting: Array.isArray(e.lifting) ? e.lifting : [],
+  };
+}
+
+function checkList(items, selected, group) {
+  const have = new Set(selected);
+  return items.map(item => {
+    const on = have.has(item.key);
+    return `<button type="button" class="check" data-group="${esc(group)}" data-key="${esc(item.key)}" aria-pressed="${on ? 'true' : 'false'}">
+      <span class="tick" aria-hidden="true">✓</span>
+      <span class="check-copy">
+        <span class="check-name">${esc(item.name)}</span>
+        ${item.dose ? `<span class="check-dose">${esc(item.dose)}</span>` : ''}
+        <span class="check-how">${esc(item.how)}</span>
+      </span>
+    </button>`;
+  }).join('');
+}
+
+function centerSelectedDay() {
+  const strip = document.querySelector('#view .daystrip');
+  const on = strip && strip.querySelector('.daypill.on');
+  if (!strip || !on) return;
+  strip.scrollLeft = on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2;
+}
+
+function streakHint(today) {
+  const streak = currentStreak(postureDays, today);
+  if (dayStatus(postureDays, today) === 'complete') return 'Today is done.';
+  if (streak > 0) return 'Finish today to keep the streak going.';
+  return `Complete all ${DAILY_ITEMS.length} daily items to start a streak.`;
+}
+
+function renderPosture() {
+  const today = todayStr();
+  if (!postureDate) postureDate = today;
+  $('#title').textContent = 'Posture';
+  const entry = entryFor(postureDate);
+  const trained = sessions.some(s => s.date === postureDate);
+  const dailyDone = dayStatus(postureDays, postureDate) === 'complete';
+  const streak = currentStreak(postureDays, today);
+  const done7 = completedCount(postureDays, today, 7);
+  const pills = recentDates(today, 14).map(date => {
+    const status = dayStatus(postureDays, date);
+    const dt = new Date(date + 'T12:00:00');
+    const wd = date === today ? 'Today' : dt.toLocaleDateString(undefined, { weekday: 'short' });
+    const label = `${fmtDate(date)}, ${status === 'complete' ? 'complete' : status === 'partial' ? 'partial' : 'not done'}`;
+    return `<button type="button" class="daypill ${status} ${date === postureDate ? 'on' : ''}" data-date="${esc(date)}" aria-pressed="${date === postureDate ? 'true' : 'false'}" aria-label="${esc(label)}">
+      <span class="wd">${esc(wd)}</span><span class="dn">${dt.getDate()}</span>
+    </button>`;
+  }).join('');
+
+  $('#view').innerHTML = `
+    <div class="card">
+      <h2>Forward head posture</h2>
+      <p class="muted small">Daily work is about ${DAILY_MINUTES} min. The streak counts only the daily list.</p>
+      <div class="stats">
+        <div class="stat"><span class="muted small">Daily streak</span><b>${streak} ${streak === 1 ? 'day' : 'days'}</b></div>
+        <div class="stat"><span class="muted small">Last 7 days</span><b>${done7} / 7</b></div>
+      </div>
+      <p class="muted small" style="margin:10px 0 8px">${esc(streakHint(today))}</p>
+      <div class="daystrip">${pills}</div>
+    </div>
+    <div class="card ${dailyDone ? 'done-card' : ''}">
+      <div class="ex-head">
+        <div><h3>${postureDate === today ? 'Today' : fmtDate(postureDate)}</h3><div class="muted small">About ${DAILY_MINUTES} min</div></div>
+        <span class="badge ${dailyDone ? 'add' : 'todo'}">${entry.daily.length}/${DAILY_ITEMS.length}</span>
+      </div>
+      ${checkList(DAILY_ITEMS, entry.daily, 'daily')}
+    </div>
+    <div class="card ${trained ? 'train-card' : ''}">
+      <div class="ex-head">
+        <div>
+          <h3>Lifting-day add-ons</h3>
+          <div class="muted small">${trained ? 'Workout logged this day. ' : ''}Check these on days you lift. Not part of the streak.</div>
+        </div>
+        <span class="badge todo">${entry.lifting.length}/${LIFTING_ITEMS.length}</span>
+      </div>
+      ${checkList(LIFTING_ITEMS, entry.lifting, 'lifting')}
+    </div>
+    <div class="card">
+      <h3>Workday habits</h3>
+      <ul class="plain">${WORKDAY_HABITS.map(h => `<li>${esc(h)}</li>`).join('')}</ul>
+    </div>
+    <div class="card note">
+      <h3>What to expect</h3>
+      <p style="margin-top:8px">${esc(OUTLOOK)}</p>
+      <p class="caution">${esc(CAUTION)}</p>
+    </div>`;
+
+  $('#view').querySelectorAll('.daypill').forEach(b => b.addEventListener('click', () => {
+    postureDate = b.dataset.date;
+    renderKeepScroll();
+    requestAnimationFrame(centerSelectedDay);
+  }));
+  $('#view').querySelectorAll('.check').forEach(b => b.addEventListener('click', () => togglePosture(b.dataset.group, b.dataset.key)));
+}
+
+function togglePosture(group, key) {
+  if (group !== 'daily' && group !== 'lifting') return;
+  const items = group === 'daily' ? DAILY_ITEMS : LIFTING_ITEMS;
+  if (!items.some(i => i.key === key)) return;
+  const prev = entryFor(postureDate);
+  const daily = new Set(prev.daily);
+  const lifting = new Set(prev.lifting);
+  const set = group === 'daily' ? daily : lifting;
+  if (set.has(key)) set.delete(key); else set.add(key);
+  const next = {
+    daily: DAILY_ITEMS.map(i => i.key).filter(k => daily.has(k)),
+    lifting: LIFTING_ITEMS.map(i => i.key).filter(k => lifting.has(k)),
+  };
+  if (!next.daily.length && !next.lifting.length) delete postureDays[postureDate];
+  else postureDays[postureDate] = next;
+  localStorage.setItem(LS.posture, JSON.stringify(postureDays));
+  if (navigator.vibrate) navigator.vibrate(15);
+  renderKeepScroll();
+  queuePostureSave(postureDate);
+}
+
+function queuePostureSave(date) {
+  const entry = entryFor(date);
+  const stored = postureDays[date];
+  const body = { date, daily: stored ? entry.daily : [], lifting: stored ? entry.lifting : [] };
+  postureLatest.set(date, body);
+  $('#sync').textContent = 'saving…';
+  postureSave = postureSave.then(() => flushPosture(body)).catch(err => console.error(err));
+}
+
+async function flushPosture(body) {
+  if (postureLatest.get(body.date) !== body) return;
+  try {
+    await api('/api/posture', { method: 'POST', body: JSON.stringify(body), keepalive: true });
+    if (postureLatest.get(body.date) !== body) return;
+    if (tab === 'posture') {
+      $('#sync').textContent = 'saved';
+      clearTimeout(flushPosture._t);
+      flushPosture._t = setTimeout(() => {
+        if ($('#sync').textContent === 'saved') $('#sync').textContent = `${sessions.length} sessions`;
+      }, 1200);
+    }
+  } catch (e) {
+    if (postureLatest.get(body.date) !== body) return;
+    if (e.status === 401) return showGate('Token rejected.');
+    toast('Could not save posture: ' + e.message);
+    await loadPosture();
+    if (tab === 'posture') renderKeepScroll();
+  }
 }
 
 // ---------- start ----------
