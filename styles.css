@@ -8,7 +8,8 @@ h1{font-size:20px;margin:0}h2{font-size:18px;margin:0 0 4px}h3{font-size:16px;ma
 .top{position:sticky;top:0;z-index:5;background:rgba(15,17,21,.92);backdrop-filter:blur(8px);display:flex;justify-content:space-between;align-items:center;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;border-bottom:1px solid var(--line)}
 main{padding:12px;max-width:640px;margin:0 auto}
 .tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:#12151b;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
-.tab{flex:1;height:64px;background:none;border:0;color:var(--muted);font-size:16px;font-weight:600}
+.tab{flex:1;min-width:0;height:64px;background:none;border:0;color:var(--muted);font-size:14px;font-weight:600;padding:0 2px}
+@media (min-width:380px){.tab{font-size:16px}}
 .tab.active{color:var(--accent)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
 .btn{appearance:none;border:1px solid var(--line);background:var(--card2);color:var(--text);border-radius:12px;min-height:52px;padding:0 16px;font-size:16px;font-weight:600}
@@ -58,3 +59,29 @@ select,input[type=date]{height:52px}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .sticky-save{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom));padding-top:8px}
 a{color:var(--accent)}
+.daystrip{display:flex;gap:8px;overflow-x:auto;margin:0 -4px;padding:2px 4px 4px;scrollbar-width:none}
+.daystrip::-webkit-scrollbar{display:none}
+.daypill{flex:0 0 auto;min-width:56px;min-height:58px;padding:6px 8px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--text);font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.daypill .wd{font-size:11px;font-weight:600;color:var(--muted)}
+.daypill .dn{font-size:16px;line-height:1.2}
+.daypill.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.daypill.complete{background:rgba(47,191,113,.16);border-color:rgba(47,191,113,.5)}
+.daypill.complete .dn{color:var(--good)}
+.daypill.partial .dn{color:var(--warn)}
+.card.done-card{border-color:rgba(47,191,113,.45)}
+.card.train-card{border-color:#2c3d5e}
+.check{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);color:inherit;font:inherit;padding:12px 0;min-height:52px;cursor:pointer}
+.check:active{opacity:.85}
+.tick{flex:0 0 32px;width:32px;height:32px;margin-top:1px;border-radius:9px;border:1px solid var(--line);background:var(--bg);display:grid;place-items:center;font-size:18px;font-weight:700;color:transparent}
+.check[aria-pressed="true"] .tick{background:var(--good);border-color:var(--good);color:#fff}
+.check-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
+.check-name{font-weight:700}
+.check-dose{font-size:13px;color:var(--muted)}
+.check-how{font-size:14px}
+.plain{margin:8px 0 0;padding-left:18px}
+.plain li{margin:6px 0}
+.note p{margin:0}
+.note p+p{margin-top:8px}
+.caution{color:var(--warn)}
+.check:focus-visible,.daypill:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.badge.todo{background:var(--card2);color:var(--muted);border:1px solid var(--line)}

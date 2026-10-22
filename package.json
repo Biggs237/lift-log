@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "scripts": {
+    "test": "node --experimental-test-module-mocks --test posture.test.js"
+  },
   "engines": { "node": "24.x" },
   "dependencies": {
     "@vercel/blob": "^2.8.1"
