@@ -1,9 +1,14 @@
 import { PROGRAM, EXERCISES, RIR_NOTE, MAX_DB_LB, repRangeLabel, sortSessions, lastPerformance, progressionHint, topSet, epley } from '/program.js';
 import { DAILY_ITEMS, LIFTING_ITEMS, WORKDAY_HABITS, OUTLOOK, CAUTION, DAILY_MINUTES, currentStreak, completedCount, dayStatus, recentDates } from '/posture.js';
+import {
+  DAILY_ITEMS as HIPS_DAILY_ITEMS, LIFTING_ITEMS as HIPS_LIFTING_ITEMS, STRETCH_NOTES,
+  OUTLOOK as HIPS_OUTLOOK, CAUTION as HIPS_CAUTION, DAILY_MINUTES as HIPS_DAILY_MINUTES,
+  currentStreak as hipsStreak, completedCount as hipsCompletedCount, dayStatus as hipsDayStatus, recentDates as hipsRecentDates,
+} from '/hips.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const LS = { token: 'liftlog.token', draft: 'liftlog.draft', cache: 'liftlog.sessions', posture: 'liftlog.posture' };
+const LS = { token: 'liftlog.token', draft: 'liftlog.draft', cache: 'liftlog.sessions', posture: 'liftlog.posture', hips: 'liftlog.hips' };
 const todayStr = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 const fmtDate = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -18,6 +23,10 @@ let postureDays = readPostureCache();
 let postureDate = null;
 let postureSave = Promise.resolve();
 const postureLatest = new Map();
+let hipsDays = readHipsCache();
+let hipsDate = null;
+let hipsSave = Promise.resolve();
+const hipsLatest = new Map();
 
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200); }
 const saveDraft = () => draft ? localStorage.setItem(LS.draft, JSON.stringify(draft)) : localStorage.removeItem(LS.draft);
@@ -48,6 +57,24 @@ async function loadPosture() {
   }
 }
 
+function readHipsCache() {
+  try {
+    const v = JSON.parse(localStorage.getItem(LS.hips) || '{}');
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  } catch { return {}; }
+}
+
+async function loadHips() {
+  try {
+    const r = await api('/api/hips');
+    hipsDays = r.days && typeof r.days === 'object' && !Array.isArray(r.days) ? r.days : {};
+    localStorage.setItem(LS.hips, JSON.stringify(hipsDays));
+  } catch (e) {
+    if (e.status === 401) throw e;
+    hipsDays = readHipsCache();
+  }
+}
+
 async function loadSessions() {
   $('#sync').textContent = 'syncing…';
   try {
@@ -75,6 +102,7 @@ async function boot() {
   try {
     await loadSessions();
     await loadPosture();
+    await loadHips();
   } catch (e) {
     if (e.status === 401) { localStorage.removeItem(LS.token); return showGate(token ? 'Wrong token.' : ''); }
   }
@@ -87,9 +115,10 @@ async function boot() {
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
   tab = b.dataset.tab;
   if (tab === 'posture') postureDate = todayStr();
+  if (tab === 'hips') hipsDate = todayStr();
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === b));
   render();
-  if (tab === 'posture') requestAnimationFrame(centerSelectedDay);
+  if (tab === 'posture' || tab === 'hips') requestAnimationFrame(centerSelectedDay);
   window.scrollTo(0, 0);
 }));
 
@@ -97,6 +126,7 @@ function render() {
   if (tab === 'log') return draft ? renderWorkout() : renderDayPicker();
   if (tab === 'history') return renderHistory();
   if (tab === 'posture') return renderPosture();
+  if (tab === 'hips') return renderHips();
   return renderProgress();
 }
 
@@ -490,6 +520,139 @@ async function flushPosture(body) {
     toast('Could not save posture: ' + e.message);
     await loadPosture();
     if (tab === 'posture') renderKeepScroll();
+  }
+}
+
+// ---------- hips ----------
+function hipsEntryFor(date) {
+  const e = hipsDays[date];
+  if (!e || typeof e !== 'object') return { daily: [], lifting: [] };
+  return {
+    daily: Array.isArray(e.daily) ? e.daily : [],
+    lifting: Array.isArray(e.lifting) ? e.lifting : [],
+  };
+}
+
+function hipsStreakHint(today) {
+  const streak = hipsStreak(hipsDays, today);
+  if (hipsDayStatus(hipsDays, today) === 'complete') return 'Today is done.';
+  if (streak > 0) return 'Finish today to keep the streak going.';
+  return `Complete all ${HIPS_DAILY_ITEMS.length} daily items to start a streak.`;
+}
+
+function renderHips() {
+  const today = todayStr();
+  if (!hipsDate) hipsDate = today;
+  $('#title').textContent = 'Hips';
+  const entry = hipsEntryFor(hipsDate);
+  const trained = sessions.some(s => s.date === hipsDate);
+  const dailyDone = hipsDayStatus(hipsDays, hipsDate) === 'complete';
+  const streak = hipsStreak(hipsDays, today);
+  const done7 = hipsCompletedCount(hipsDays, today, 7);
+  const pills = hipsRecentDates(today, 14).map(date => {
+    const status = hipsDayStatus(hipsDays, date);
+    const dt = new Date(date + 'T12:00:00');
+    const wd = date === today ? 'Today' : dt.toLocaleDateString(undefined, { weekday: 'short' });
+    const label = `${fmtDate(date)}, ${status === 'complete' ? 'complete' : status === 'partial' ? 'partial' : 'not done'}`;
+    return `<button type="button" class="daypill ${status} ${date === hipsDate ? 'on' : ''}" data-date="${esc(date)}" aria-pressed="${date === hipsDate ? 'true' : 'false'}" aria-label="${esc(label)}">
+      <span class="wd">${esc(wd)}</span><span class="dn">${dt.getDate()}</span>
+    </button>`;
+  }).join('');
+
+  $('#view').innerHTML = `
+    <div class="card">
+      <h2>Tight hamstrings and weak glutes</h2>
+      <p class="muted small">Daily work is about ${HIPS_DAILY_MINUTES} min. The streak counts only the daily list.</p>
+      <div class="stats">
+        <div class="stat"><span class="muted small">Daily streak</span><b>${streak} ${streak === 1 ? 'day' : 'days'}</b></div>
+        <div class="stat"><span class="muted small">Last 7 days</span><b>${done7} / 7</b></div>
+      </div>
+      <p class="muted small" style="margin:10px 0 8px">${esc(hipsStreakHint(today))}</p>
+      <div class="daystrip">${pills}</div>
+    </div>
+    <div class="card ${dailyDone ? 'done-card' : ''}">
+      <div class="ex-head">
+        <div><h3>${hipsDate === today ? 'Today' : fmtDate(hipsDate)}</h3><div class="muted small">About ${HIPS_DAILY_MINUTES} min</div></div>
+        <span class="badge ${dailyDone ? 'add' : 'todo'}">${entry.daily.length}/${HIPS_DAILY_ITEMS.length}</span>
+      </div>
+      ${checkList(HIPS_DAILY_ITEMS, entry.daily, 'daily')}
+    </div>
+    <div class="card ${trained ? 'train-card' : ''}">
+      <div class="ex-head">
+        <div>
+          <h3>Lifting-day add-ons</h3>
+          <div class="muted small">${trained ? 'Workout logged this day. ' : ''}Full Body A/B/C. Check these on days you lift. Not part of the streak.</div>
+        </div>
+        <span class="badge todo">${entry.lifting.length}/${HIPS_LIFTING_ITEMS.length}</span>
+      </div>
+      ${checkList(HIPS_LIFTING_ITEMS, entry.lifting, 'lifting')}
+    </div>
+    <div class="card">
+      <h3>Notes</h3>
+      <ul class="plain">${STRETCH_NOTES.map(h => `<li>${esc(h)}</li>`).join('')}</ul>
+    </div>
+    <div class="card note">
+      <h3>What to expect</h3>
+      <p style="margin-top:8px">${esc(HIPS_OUTLOOK)}</p>
+      <p class="caution">${esc(HIPS_CAUTION)}</p>
+    </div>`;
+
+  $('#view').querySelectorAll('.daypill').forEach(b => b.addEventListener('click', () => {
+    hipsDate = b.dataset.date;
+    renderKeepScroll();
+    requestAnimationFrame(centerSelectedDay);
+  }));
+  $('#view').querySelectorAll('.check').forEach(b => b.addEventListener('click', () => toggleHips(b.dataset.group, b.dataset.key)));
+}
+
+function toggleHips(group, key) {
+  if (group !== 'daily' && group !== 'lifting') return;
+  const items = group === 'daily' ? HIPS_DAILY_ITEMS : HIPS_LIFTING_ITEMS;
+  if (!items.some(i => i.key === key)) return;
+  const prev = hipsEntryFor(hipsDate);
+  const daily = new Set(prev.daily);
+  const lifting = new Set(prev.lifting);
+  const set = group === 'daily' ? daily : lifting;
+  if (set.has(key)) set.delete(key); else set.add(key);
+  const next = {
+    daily: HIPS_DAILY_ITEMS.map(i => i.key).filter(k => daily.has(k)),
+    lifting: HIPS_LIFTING_ITEMS.map(i => i.key).filter(k => lifting.has(k)),
+  };
+  if (!next.daily.length && !next.lifting.length) delete hipsDays[hipsDate];
+  else hipsDays[hipsDate] = next;
+  localStorage.setItem(LS.hips, JSON.stringify(hipsDays));
+  if (navigator.vibrate) navigator.vibrate(15);
+  renderKeepScroll();
+  queueHipsSave(hipsDate);
+}
+
+function queueHipsSave(date) {
+  const entry = hipsEntryFor(date);
+  const stored = hipsDays[date];
+  const body = { date, daily: stored ? entry.daily : [], lifting: stored ? entry.lifting : [] };
+  hipsLatest.set(date, body);
+  $('#sync').textContent = 'saving…';
+  hipsSave = hipsSave.then(() => flushHips(body)).catch(err => console.error(err));
+}
+
+async function flushHips(body) {
+  if (hipsLatest.get(body.date) !== body) return;
+  try {
+    await api('/api/hips', { method: 'POST', body: JSON.stringify(body), keepalive: true });
+    if (hipsLatest.get(body.date) !== body) return;
+    if (tab === 'hips') {
+      $('#sync').textContent = 'saved';
+      clearTimeout(flushHips._t);
+      flushHips._t = setTimeout(() => {
+        if ($('#sync').textContent === 'saved') $('#sync').textContent = `${sessions.length} sessions`;
+      }, 1200);
+    }
+  } catch (e) {
+    if (hipsLatest.get(body.date) !== body) return;
+    if (e.status === 401) return showGate('Token rejected.');
+    toast('Could not save hips: ' + e.message);
+    await loadHips();
+    if (tab === 'hips') renderKeepScroll();
   }
 }
 

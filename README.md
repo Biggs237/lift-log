@@ -1,6 +1,6 @@
 # Lift Log (jeremy-lift-log)
 
-Mobile-first dumbbell workout logger. Static frontend (index.html, app.js, styles.css, program.js, posture.js) + Vercel Node functions in /api.
+Mobile-first dumbbell workout logger. Static frontend (index.html, app.js, styles.css, program.js, posture.js, hips.js) + Vercel Node functions in /api.
 
 - Production: https://jeremy-lift-log.vercel.app
 - Vercel project: jeremy-lift-log (team grok237, Hobby plan)
@@ -15,8 +15,10 @@ Mobile-first dumbbell workout logger. Static frontend (index.html, app.js, style
 - DELETE /api/sessions?id=<id>
 - GET    /api/posture   checks by date: `{ days: { "YYYY-MM-DD": { daily, lifting } } }` (no sessions)
 - POST   /api/posture   `{ date, daily:[keys], lifting:[keys] }` replaces that day; both arrays empty clears it
+- GET    /api/hips      checks by date: `{ days: { "YYYY-MM-DD": { daily, lifting } } }` (no sessions)
+- POST   /api/hips      `{ date, daily:[keys], lifting:[keys] }` replaces that day; both arrays empty clears it
 
-Posture checks are stored on the same blob document under `posture`. `/api/sessions` and `/api/summary` only read and write `sessions`.
+Posture checks are stored on the same blob document under `posture`. Hip checks are stored under `hips`. `/api/sessions` and `/api/summary` only read and write `sessions`.
 
 Program: 3-day full-body (Full Body A/B/C, 3x8-12). Exercise keys are in program.js; old sessions (incl. day 4 and retired exercise keys from the earlier 4-day upper/lower plan) stay in storage and still list in history. Weights in lb, capped at 52.
 
