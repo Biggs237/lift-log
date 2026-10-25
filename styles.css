@@ -8,9 +8,10 @@ h1{font-size:20px;margin:0}h2{font-size:18px;margin:0 0 4px}h3{font-size:16px;ma
 .top{position:sticky;top:0;z-index:5;background:rgba(15,17,21,.92);backdrop-filter:blur(8px);display:flex;justify-content:space-between;align-items:center;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;border-bottom:1px solid var(--line)}
 main{padding:12px;max-width:640px;margin:0 auto}
 .tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:#12151b;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
-.tab{flex:1;min-width:0;height:64px;background:none;border:0;color:var(--muted);font-size:13px;font-weight:600;padding:0 1px}
-@media (min-width:390px){.tab{font-size:15px}}
-@media (min-width:480px){.tab{font-size:16px}}
+.tab{flex:1 1 0;min-width:0;height:64px;background:none;border:0;color:var(--muted);font-size:13px;font-weight:600;line-height:1.15;padding:6px 2px;white-space:normal;overflow-wrap:normal;text-align:center;display:flex;align-items:center;justify-content:center}
+@media (min-width:390px){.tab{font-size:14px;padding:6px 4px}}
+@media (min-width:540px){.tab{font-size:15px}}
+@media (min-width:720px){.tab{font-size:16px}}
 .tab.active{color:var(--accent)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
 .btn{appearance:none;border:1px solid var(--line);background:var(--card2);color:var(--text);border-radius:12px;min-height:52px;padding:0 16px;font-size:16px;font-weight:600}
